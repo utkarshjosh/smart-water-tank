@@ -60,10 +60,10 @@ function buildCard(s) {
       <span class="badge tp"></span>
     </div>
     <div class="metrics">
-      <div class="metric"><div class="k">Distance</div><div class="v md-dist">–</div></div>
-      <div class="metric"><div class="k">Temp</div><div class="v md-temp">–</div></div>
-      <div class="metric"><div class="k">Signal</div><div class="v"><span class="pill md-sig">–</span></div></div>
-      <div class="metric"><div class="k">Dropouts</div><div class="v md-drops">–</div></div>
+      <div class="metric"><div class="k k-dist">Distance</div><div class="v md-dist">–</div></div>
+      <div class="metric"><div class="k k-temp">Temp</div><div class="v md-temp">–</div></div>
+      <div class="metric"><div class="k k-sig">Signal</div><div class="v"><span class="pill md-sig">–</span></div></div>
+      <div class="metric"><div class="k k-drops">Dropouts</div><div class="v md-drops">–</div></div>
     </div>
     <canvas class="ch-dist"></canvas>
     <div class="cmds"></div>
@@ -79,6 +79,8 @@ function buildCard(s) {
     role: el.querySelector('.role'), tp: el.querySelector('.tp'),
     dist: el.querySelector('.md-dist'), temp: el.querySelector('.md-temp'),
     sig: el.querySelector('.md-sig'), drops: el.querySelector('.md-drops'),
+    kDist: el.querySelector('.k-dist'), kTemp: el.querySelector('.k-temp'),
+    kSig: el.querySelector('.k-sig'), kDrops: el.querySelector('.k-drops'),
     canvas: el.querySelector('.ch-dist'), cmds: el.querySelector('.cmds'),
     cfgText: el.querySelector('.cfg-text'), cfgSave: el.querySelector('.cfg-save'),
     addr: el.querySelector('.ft-addr'), seen: el.querySelector('.ft-seen'),
@@ -92,19 +94,34 @@ function buildCard(s) {
 
 function buildCommands(s) {
   const c = s.refs.cmds;
+  c.innerHTML = '';
+  s.cmdRole = s.dev.role;
   const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'tiny'; b.textContent = label; b.onclick = fn; c.appendChild(b); };
   const send = (cmd, args) => api('/api/command', { id: s.dev.id, cmd, args });
+  const isSim = (s.dev.fw || '').includes('sim');
+  if (s.dev.role === 'pump') {
+    btn('Pump ON', () => send('pump', { on: true }));
+    btn('Pump OFF', () => send('pump', { on: false }));
+    btn('Toggle', () => send('toggle'));
+    btn('Reboot', () => send('reboot'));
+    if (isSim) btn('Flip wall switch', () => send('flipSwitch'));
+    addDisconnect(s, c);
+    return;
+  }
   btn('Self-test', () => send('selftest'));
   btn('Mode: live', () => send('setMode', { mode: 'live' }));
   btn('Mode: test', () => send('setMode', { mode: 'test' }));
   btn('Reboot', () => send('reboot'));
-  const isSim = (s.dev.fw || '').includes('sim');
   if (isSim) {
     btn('Inject dropouts', () => send('fault', { type: 'dropouts' }));
     btn('Inject noise', () => send('fault', { type: 'noise' }));
     btn('Disconnect sensor', () => send('fault', { type: 'disconnect' }));
     btn('Clear fault', () => send('fault', { type: 'none' }));
   }
+  addDisconnect(s, c);
+}
+
+function addDisconnect(s, c) {
   const disc = document.createElement('button'); disc.className = 'tiny'; disc.textContent = 'Disconnect';
   disc.onclick = () => api('/api/disconnect', { id: s.dev.id }); c.appendChild(disc);
 }
@@ -116,12 +133,37 @@ function renderCard(s) {
   r.name.textContent = d.name;
   r.role.textContent = d.role; r.role.className = 'badge role ' + d.role;
   r.tp.textContent = d.transport + (d.address ? ' · ' + d.address : '');
+  // The role is only known once `announce` lands; rebuild buttons when it does.
+  if (s.cmdRole !== d.role) buildCommands(s);
+  const pump = d.role === 'pump';
+  r.canvas.style.display = pump ? 'none' : '';
+  r.kDist.textContent = pump ? 'Pump' : 'Distance';
+  r.kTemp.textContent = pump ? 'Changed by' : 'Temp';
+  r.kSig.textContent = pump ? 'On for' : 'Signal';
+  r.kDrops.textContent = pump ? 'Switch flips' : 'Dropouts';
+  if (pump) { renderPump(r, t); renderFoot(s); return; }
   r.dist.innerHTML = t.distCm == null ? (d.role === 'control' ? '—' : 'NO ECHO') : `${t.distCm.toFixed(1)}<span class="u"> cm</span>`;
   r.temp.innerHTML = t.tempC == null ? '—' : `${t.tempC.toFixed(1)}<span class="u"> °C</span>`;
   r.drops.innerHTML = (t.drops == null) ? '—' : `${t.drops}<span class="u"> /${(t.drops || 0) + (t.valid || 0)}</span>`;
   const v = verdict(t);
   r.sig.textContent = v.txt; r.sig.className = 'pill md-sig ' + v.cls; r.sig.title = v.why;
   drawChart(r.canvas, s.distHist, '#3b82f6');
+  renderFoot(s);
+}
+
+function renderPump(r, t) {
+  r.dist.innerHTML = t.relay == null ? '–' : `<span class="pill ${t.relay ? 'good' : ''}">${t.relay ? 'ON' : 'OFF'}</span>`;
+  r.temp.textContent = t.source || '–';
+  const left = t.relay && t.maxRunS ? ` / ${fmtDur(t.maxRunS)}` : '';
+  r.sig.textContent = t.relay ? fmtDur(t.onForS || 0) + left : '–';
+  r.sig.className = 'pill md-sig' + (t.relay && t.onForS > t.maxRunS * 0.8 ? ' warn' : '');
+  r.sig.title = t.maxRunS ? `switches itself off after ${fmtDur(t.maxRunS)}` : '';
+  r.drops.innerHTML = t.switchFlips == null ? '–' : `${t.switchFlips}<span class="u"> ${t.switchClosed ? 'closed' : 'open'}</span>`;
+}
+function fmtDur(sec) { const m = Math.floor(sec / 60), x = sec % 60; return m ? `${m}m ${String(x).padStart(2, '0')}s` : `${x}s`; }
+
+function renderFoot(s) {
+  const d = s.dev, r = s.refs, t = d.telemetry || {};
   // don't clobber the textarea while the user is editing it
   if (document.activeElement !== r.cfgText) r.cfgText.value = JSON.stringify(d.config || {}, null, 0).replace(/,/g, ', ');
   r.addr.textContent = d.fw ? 'fw ' + d.fw : '';

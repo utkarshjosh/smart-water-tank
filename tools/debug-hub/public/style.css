@@ -48,6 +48,7 @@ aside { display:flex; flex-direction:column; gap:14px; }
   border:1px solid var(--line); color:var(--muted); }
 .badge.tank { color:var(--accent2); border-color:#164e5a; }
 .badge.control { color:#a78bfa; border-color:#3a2f66; }
+.badge.pump { color:var(--warn); border-color:#5a4316; }
 .metrics { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
 .metric { background:var(--panel2); border-radius:8px; padding:8px 10px; }
 .metric .k { font-size:11px; color:var(--muted); text-transform:uppercase; }
