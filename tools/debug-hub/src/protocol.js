@@ -37,7 +37,7 @@ export const MSG = {
 };
 
 /** Roles a device can play in the split system. */
-export const ROLE = { TANK: 'tank', CONTROL: 'control', SENSOR: 'sensor', UNKNOWN: 'unknown' };
+export const ROLE = { TANK: 'tank', CONTROL: 'control', PUMP: 'pump', SENSOR: 'sensor', UNKNOWN: 'unknown' };
 
 /**
  * Shape of a telemetry `data` payload (all optional — a device sends what it has).
@@ -53,6 +53,14 @@ export const ROLE = { TANK: 'tank', CONTROL: 'control', SENSOR: 'sensor', UNKNOW
  * @property {number} [uptimeMs] device uptime
  * @property {number} [heapFree] free heap (bytes)
  * @property {string} [mode]     device mode (e.g. live/test)
+ * Pump (relay) node only:
+ * @property {boolean} [relay]        pump relay energised
+ * @property {string}  [source]       what last changed it: boot|switch|app|timer
+ * @property {number}  [onForS]       seconds the pump has been on (0 when off)
+ * @property {number}  [maxRunS]      the node switches itself off after this long
+ * @property {boolean} [switchClosed] manual toggle switch position
+ * @property {number}  [switchFlips]  debounced flips since boot
+ * @property {boolean} [wifi]         node's WiFi is up (false = serial-only)
  */
 
 /** Build a command message for a device. */

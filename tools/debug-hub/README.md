@@ -9,7 +9,7 @@ This is the tooling for [Plan 2 — the wireless ESP32 split device](../../plans
 
 ```
    ┌── simulator ──┐   ┌── ESP32 (LAN) ─┐   ┌── ESP8266 (USB) ─┐
-   │ tank+control  │   │ WiFiServer      │   │ serial JSON      │
+   │ tank·ctl·pump │   │ WiFiServer      │   │ serial JSON      │
    │ TCP + UDP     │   │ TCP + UDP       │   │                  │
    └───────┬───────┘   └────────┬────────┘   └────────┬─────────┘
            │  line-delimited JSON (one protocol)       │
@@ -36,25 +36,28 @@ This is the tooling for [Plan 2 — the wireless ESP32 split device](../../plans
 ## Quick start (no hardware, no install)
 ```bash
 cd tools/debug-hub
-node src/index.js          # hub + web UI + 2 simulated devices
+node src/index.js          # hub + web UI + 3 simulated devices
 # open http://localhost:7070
 ```
-You'll see a Tank Node and a Control Node streaming live telemetry. Try the card
+You'll see a Tank Node, a Control Node and a Pump Node streaming live telemetry. Try the card
 buttons: **Self-test**, **Mode live/test**, **Inject dropouts / noise /
 disconnect** (watch the Signal pill go NOISY/POOR/NO SIGNAL and the chart react),
-**Reboot**, and edit + **Save config**.
+**Reboot**, and edit + **Save config**. On the pump card: **Pump ON / OFF**,
+**Toggle**, and **Flip wall switch** (stands in for the manual switch); set
+`maxRunS` in its config (minimum 10) to watch it switch itself off.
 
 ### CLI flags
 | Flag | Meaning |
 |---|---|
-| `--sim N` | start N simulated devices (default 2; `--sim 0` = real devices only) |
+| `--sim N` | start N simulated devices (default 3: tank, control, pump; `--sim 0` = real devices only) |
 | `--port P` | web UI port (default 7070) |
 | `--no-serial` | skip serial-port scanning |
 
 ## Connecting real devices
 - **WiFi / LAN:** a device that broadcasts a UDP `announce` (see the protocol) is
   **auto-discovered** and connected. Or add it by hand in the sidebar
-  (host + port). Firmware reference: [`firmware/prototypes/net_node/`](../../firmware/prototypes/net_node/).
+  (host + port). Firmware reference: [`firmware/prototypes/net_node/`](../../firmware/prototypes/net_node/)
+  (tank sensors) and [`firmware/prototypes/relay_node/`](../../firmware/prototypes/relay_node/) (pump relay).
 - **USB serial (ESP8266 you own):** install the optional serial deps once —
   ```bash
   npm install                       # pulls optionalDependencies
@@ -88,7 +91,7 @@ tools/debug-hub/
 │   ├── hub.js             # device registry + message router
 │   ├── server.js          # http static + SSE + REST control API
 │   ├── discovery.js       # UDP announce listener (auto-connect)
-│   ├── simulator.js       # fake tank + control nodes (real TCP+UDP)
+│   ├── simulator.js       # fake tank, control + pump nodes (real TCP+UDP)
 │   ├── index.js           # entry / wiring / CLI
 │   └── transports/
 │       ├── tcp.js         # connect to a device's TCP server (WiFi/LAN)

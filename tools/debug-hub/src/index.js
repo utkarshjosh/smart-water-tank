@@ -4,9 +4,9 @@
  * ============================================================================
  * Wires the hub, transports, discovery, simulator, and web server together.
  *
- *   node src/index.js                 # hub + web UI + 2 simulated devices
+ *   node src/index.js                 # hub + web UI + 3 simulated devices (tank, control, pump)
  *   node src/index.js --sim 0         # no simulator (real devices only)
- *   node src/index.js --sim 3         # 3 simulated devices
+ *   node src/index.js --sim 2         # tank + control only
  *   node src/index.js --port 8080     # web UI on a different port
  *   node src/index.js --no-serial     # skip serial port scanning
  *
@@ -26,7 +26,7 @@ const flag = (name) => argv.includes(`--${name}`);
 const opt = (name, def) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : def; };
 
 const httpPort = parseInt(opt('port', '7070'));
-const simCount = parseInt(opt('sim', '2'));
+const simCount = parseInt(opt('sim', '3'));
 const noSerial = flag('no-serial');
 
 const hub = new Hub();
